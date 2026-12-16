@@ -1,0 +1,8 @@
+/payments-service
+/dist/
+*.key
+*.pem
+*.tar
+.env*
+coverage.out
+*.sbom.json
