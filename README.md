@@ -47,7 +47,25 @@ cosign verify \
 
 The [GitOps catalog](https://github.com/feminofsky/platform-lab-gitops) owns deployments. Preview the proposed file with `scripts/render.sh "$DIGEST"`. It uses the catalog's HTTP base, preserves the BusyBox PostSync DNS check, and sets application health probes. The hook checks service discovery only. The container smoke test covers HTTP.
 
-1. Protect main in both repositories. Confirm the team-a namespace can pull the GHCR package and that the platform verifies the workflow identity above. The lab's localhost registry rule alone does not cover GHCR.
-2. Install a dedicated GitHub App only on platform-lab-gitops with Contents and Pull requests read/write. Set the payments-service Actions secret `GITOPS_PRIVATE_KEY` first and the Actions variable `GITOPS_CLIENT_ID` last. Keep the key out of Git. Without the ID, the workflow stops after publishing.
-3. Run Delivery on main. The App opens a review PR for `teams/team-a/team-a/payments/kustomization.yaml`. It never merges. Check the version and catalog CI before approving. Argo CD discovers team-a-payments after the catalog merge. No kubeconfig or Argo CD token enters this repository.
-4. To roll back, revert the catalog change through a PR to the last known good digest. Reverting first onboarding removes the service when Argo prunes it.
+### One-time owner setup
+
+After merging the setup changes, use an updated checkout of main on your Mac. Install GitHub CLI, jq and OpenSSL. Sign in as the owner with repository administration access. Run this outside Actions.
+
+```sh
+gh auth status
+make setup-gitops
+```
+
+1. The helper asks before enabling PR-only main with the GitHub Actions checks **verify** for this service and **catalog** for platform-lab-gitops. It leaves existing protection intact. It creates a **gitops** Actions environment restricted to the main branch, or checks the current restriction.
+2. Open the prefilled GitHub link it prints. Register a private App with webhooks disabled. Grant Contents and Pull requests read/write plus default Metadata read. Choose **Install App**, then **Only select repositories** and select **platform-lab-gitops** alone. The App needs no access to payments-service.
+3. In the App settings, copy the client ID and generate a private key. Keep the downloaded PEM outside repositories. Enter the ID and the absolute path when prompted. The helper uses GitHub CLI to encrypt the key from standard input and store it as the environment secret `GITOPS_PRIVATE_KEY`. It sets the repository variable `GITOPS_CLIENT_ID` last. Never paste the key into chat or source files. Keep the original in a secure vault.
+4. Choose whether to run Delivery on main immediately. The job summary links to the proposed PR. Check its single-file diff, the **catalog** result and the signed index digest before approving. The bot never merges. An earlier draft for another release stays untouched.
+
+### Release and recovery
+
+The publish job verifies the signature before promotion. The propose job requests a short-lived App installation token scoped to the catalog. A missing client ID skips promotion. No kubeconfig or Argo CD token is used.
+
+- A retry preserves open and closed PRs, resumes a matching branch after an interrupted push and stops on unexpected changes. A superseded release or a manifest already on main needs no PR.
+- Merging the reviewed catalog PR lets Argo CD discover `team-a-payments`. Kyverno checks the payments workflow identity and signing predicate. The smoke test checks HTTP and the PostSync hook checks DNS.
+- Revert the catalog change through a PR to return to the last known good digest. Reverting the first onboarding removes the service when Argo prunes it.
+- To pause proposals, remove the client ID variable. To revoke access, suspend the App installation and rotate or delete its key. The helper refuses to overwrite existing App settings.
