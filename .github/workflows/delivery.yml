@@ -83,6 +83,7 @@ jobs:
   propose:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.GITOPS_CLIENT_ID != ''
     needs: publish
+    environment: gitops
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -100,6 +101,7 @@ jobs:
           permission-pull-requests: write
       - name: Propose signed digest for review
         env:
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
           GH_TOKEN: ${{ steps.app.outputs.token }}
           DIGEST: ${{ needs.publish.outputs.digest }}
         run: scripts/propose.sh "$DIGEST"
